@@ -2,6 +2,8 @@
 
 export const useAppNavigation = () => {
   
+  const router = useRouter()
+  
   /**
    * Navigasi ke daftar soal berdasarkan Bab tertentu
    * @param babId - ID dari Bab yang dipilih
@@ -27,7 +29,7 @@ export const useAppNavigation = () => {
 
     // Tambahkan ini di app/composables/useNavigation.ts
   const goToQuestionDetail = (id: string) => {
-    return navigateTo(`/questions/${id}`);
+    return router.push(`/questions/${id}`)
   }
 
   /**

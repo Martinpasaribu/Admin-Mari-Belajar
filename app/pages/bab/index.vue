@@ -7,6 +7,8 @@ import UpdateBab from './components/UpdateBab.vue'
 import CreateQuestions from '../questions/components/CreateQuestions.vue'
 import type { IBab } from '~/types/bab'
 
+
+const Base_url = useBaseUrl()
 // Import komponen yang sudah dipisah
 const categories = ref<ISubCategory[]>([])
 const isLoading = ref(false)

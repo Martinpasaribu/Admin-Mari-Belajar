@@ -143,28 +143,28 @@ const handleSave = async () => {
   }
 }
 
-const handleKeyDown = (e: KeyboardEvent) => {
-  if (!props.show) return;
+// const handleKeyDown = (e: KeyboardEvent) => {
+//   if (!props.show) return;
 
-  // Jika tekan Escape -> Tutup Modal
-  if (e.key === 'Escape') {
-    emit('close');
-  }
+//   // Jika tekan Escape -> Tutup Modal
+//   if (e.key === 'Escape') {
+//     emit('close');
+//   }
 
-  if (e.key === 'Enter' && e.target?.tagName !== 'TEXTAREA') {
-    if (!isSubmitting.value) { // Gunakan state isSubmitting lokal
-      handleSave(); // Panggil fungsi save lokal, bukan emit
-    }
-  }
-};
+//   if (e.key === 'Enter' && e.target?.tagName !== 'TEXTAREA') {
+//     if (!isSubmitting.value) { // Gunakan state isSubmitting lokal
+//       handleSave(); // Panggil fungsi save lokal, bukan emit
+//     }
+//   }
+// };
 
-onMounted(() => {
-  window.addEventListener('keydown', handleKeyDown);
-});
+// onMounted(() => {
+//   window.addEventListener('keydown', handleKeyDown);
+// });
 
-onUnmounted(() => {
-  window.removeEventListener('keydown', handleKeyDown);
-});
+// onUnmounted(() => {
+//   window.removeEventListener('keydown', handleKeyDown);
+// });
 
 const labelClass = "block text-[11px] font-bold text-slate-500 mb-1.5 uppercase tracking-widest"
 const inputClass = "w-full bg-white px-4 py-2.5 border border-slate-200 rounded-xl text-sm focus:ring-4 focus:ring-blue-500/10 outline-none transition-all"

@@ -1,7 +1,12 @@
+<!-- Admin-Mari-Belajar/app/pages/questions/index.vue -->
+
 <script setup lang="ts">
 import type { IBab } from '~/types/bab';
 import CreateQuestions from './components/CreateQuestions.vue';
 import type { IQuestion } from '~/types/questions';
+
+
+const Base_url = useBaseUrl()
 
 const { goToQuestionDetail } = useAppNavigation()
 

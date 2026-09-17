@@ -7,6 +7,9 @@ import CreateSubCategoriesMain from './components/CreateSubCategoriesMain.vue'
 import CreateBab from '../bab/components/CreateBab.vue'
 import type { IBab } from '~/types/bab'
 
+
+const Base_url = useBaseUrl()
+
 // Import komponen yang sudah dipisah
 const categories = ref<ISubCategory[]>([])
 const subcategory = ref<ISubCategory | null>( null)

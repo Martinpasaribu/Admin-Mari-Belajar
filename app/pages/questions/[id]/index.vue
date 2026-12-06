@@ -12,8 +12,14 @@
       </div>
     </div>
 
-    <div v-if="pending" class="flex justify-center p-20">
-      <span class="animate-spin text-blue-600 text-4xl">Loading...</span>
+    <div v-if="isLoading" class="flex justify-center p-20">
+      <PageLoading
+        v-if="isLoading" 
+        variant="inline" 
+        text="Memuat Soal" 
+        subtext="Menyiapkan editor dan lampiran media"
+        min-height="min-h-[400px]"
+      />
     </div>
 
     <div v-else-if="question" class="grid grid-cols-1 lg:grid-cols-3 gap-8">     
@@ -105,24 +111,39 @@
       </div>
 
     </div>
+
   </div>
 </template>
 
 <script setup lang="ts">
+import PageLoading from '~/components/loading/PageLoading.vue';
 import type { IQuestion } from '~/types/questions';
 
-definePageMeta({
-  layout: 'admin'
-});
-
+const Base_url = useBaseUrl();
 const route = useRoute();
 const questionId = route.params.id;
 
-// Fetch detail question menggunakan ID dari URL
-const { data: question, pending } = await useFetch<any>(`${Base_url}/questions/${questionId}`);
+const question = ref<any | null>(null);
+const isLoading = ref(true);
+
+const fetchQuestion = async () => {
+  isLoading.value = true;
+  try {
+    const res = await $fetch<any>(`${Base_url}/questions/${questionId}`);
+    // Sesuaikan jika API membungkus data di dalam res.data
+    question.value = res?.data ?? res;
+  } catch (err) {
+    console.error('Gagal mengambil data soal:', err);
+  } finally {
+    isLoading.value = false;
+  }
+};
+
+onMounted(() => {
+  fetchQuestion();
+});
 
 const goToEdit = () => {
-  // Arahkan ke halaman edit jika ada
   navigateTo(`/questions/components/edit/${questionId}`);
 };
 

@@ -6,6 +6,7 @@ import CreateBabMain from './components/CreateBabMain.vue'
 import UpdateBab from './components/UpdateBab.vue'
 import CreateQuestions from '../questions/components/CreateQuestions.vue'
 import type { IBab } from '~/types/bab'
+import type { DynamicFilter } from '~/components/TableFilter.vue'
 
 
 const Base_url = useBaseUrl()
@@ -24,6 +25,50 @@ const showAddQuestion = ref(false)
 const bab = ref<IBab | null>(null)
 
 const subCategoryFromQuery = computed(() => route.query.sub_category as string);
+
+
+// 2. State Filter & Konfigurasi Dropdown Filter Tambahan
+const activeFilterState = ref<Record<string, any>>({ search: '' });
+
+// Contoh daftar filter dinamis yang ingin Anda tambahkan
+const customFilters: DynamicFilter[] = [
+  {
+    key: 'isActive',
+    label: 'Status',
+    options: [
+      { label: 'Aktif', value: true },
+      { label: 'Draft / Nonaktif', value: false },
+    ],
+  },
+  // Anda bisa menambah jenis filter lain di sini (misal: kategori utama, urutan, dll)
+];
+
+// 3. Computed Property untuk Filtering Data
+const filteredBab = computed(() => {
+  return categories.value.filter((item: any) => {
+    // A. Filter Search (by Name atau Description)
+    const search = activeFilterState.value.search?.toLowerCase() || '';
+    const matchName = item.name?.toLowerCase().includes(search);
+    const sub = item.sub_category_key.name?.toLowerCase().includes(search);
+    const matchesSearch = !search || matchName || sub;
+
+    // B. Filter Status / Dynamic Filters
+    let matchesDynamic = true;
+    if (activeFilterState.value.isActive !== undefined && activeFilterState.value.isActive !== '') {
+      matchesDynamic = String(item.isActive) === String(activeFilterState.value.isActive);
+    }
+
+    return matchesSearch && matchesDynamic;
+  });
+});
+
+const handleFilterChange = (filters: Record<string, any>) => {
+  activeFilterState.value = filters;
+};
+
+const handleFilterReset = () => {
+  activeFilterState.value = { search: '' };
+};
 
 
 const fetchBab = async () => {
@@ -62,6 +107,7 @@ const fetchBab = async () => {
     isLoading.value = false;
   }
 }
+
 onMounted(fetchBab)
 
 // Trigger Modal
@@ -88,7 +134,7 @@ const addQuestion = (item: IBab) => {
 </script>
 
 <template>
-  <div class="max-w-6xl mx-auto p-4">
+  <div class="max-w-8xl mx-auto p-4">
     <div class="flex justify-between items-center mb-8">
       <div>
         <h1 class="text-2xl font-bold text-slate-900 tracking-tight">Bab Materi</h1>
@@ -102,22 +148,29 @@ const addQuestion = (item: IBab) => {
       </button>
     </div>
 
-    <BaseTable 
-      :headers="[
-        { key: 'name', label: 'Nama Bab' }, 
-        { key: 'slug', label: 'Slug / URL' },
-        { key: 'question_keys.length', label: 'Soal' },
-        // { key: 'sub_description', label: 'Description' },
-        { key: 'sub_category_key.name', label: 'SubCategory' }
-      ]"
-      :items="categories"
-      :child="`Soal`"
-      :view="`SB`"
-      :loading="isLoading"
-      @edit="openEdit"
-      @delete="openDelete"
-      @addChild="addQuestion"
-    />
+      <TableFilter 
+        search-placeholder="Cari nama Bab..."
+        :dynamic-filters="customFilters"
+        @change="handleFilterChange"
+        @reset="handleFilterReset"
+      />
+
+      <BaseTable 
+        :headers="[
+          { key: 'name', label: 'Nama Bab' }, 
+          { key: 'slug', label: 'Slug / URL' },
+          { key: 'question_keys.length', label: 'Soal' },
+          // { key: 'sub_description', label: 'Description' },
+          { key: 'sub_category_key.name', label: 'SubCategory' }
+        ]"
+        :items="filteredBab"
+        :child="`Soal`"
+        :view="`SB`"
+        :loading="isLoading"
+        @edit="openEdit"
+        @delete="openDelete"
+        @addChild="addQuestion"
+      />
 
 
 

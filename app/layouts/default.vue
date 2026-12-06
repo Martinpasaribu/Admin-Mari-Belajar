@@ -38,7 +38,7 @@ const currentPathName = computed(() => {
     
     <aside 
       :class="[
-        isSidebarOpen ? 'w-64' : 'w-20',
+        isSidebarOpen ? 'w-52' : 'w-20',
         'fixed inset-y-0 left-0 z-40 bg-slate-900 text-white transition-all duration-500 ease-[cubic-bezier(0.4,0,0.2,1)] flex flex-col shadow-2xl'
       ]"
     >
@@ -89,7 +89,7 @@ const currentPathName = computed(() => {
 
     <div 
       :class="[
-        isSidebarOpen ? 'ml-64' : 'ml-20',
+        isSidebarOpen ? 'ml-54' : 'ml-20',
         'flex-1 flex flex-col transition-all duration-500 ease-[cubic-bezier(0.4,0,0.2,1)] min-w-0'
       ]"
     >
@@ -122,7 +122,7 @@ const currentPathName = computed(() => {
         </div>
       </header>
 
-      <main class="p-8 max-w-7xl w-full mx-auto">
+      <main class="p-8 max-w-9xl w-full mx-auto">
         <slot />
       </main>
 

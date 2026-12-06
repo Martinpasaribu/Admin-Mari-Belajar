@@ -4,6 +4,7 @@
 import type { IBab } from '~/types/bab';
 import CreateQuestions from './components/CreateQuestions.vue';
 import type { IQuestion } from '~/types/questions';
+import type { DynamicFilter } from '~/components/TableFilter.vue';
 
 
 const Base_url = useBaseUrl()
@@ -26,6 +27,49 @@ const goToEdit = (id: string) => {
   // Arahkan ke halaman edit jika ada
   navigateTo(`/questions/components/edit/${id}`);
 };
+
+// 2. State Filter & Konfigurasi Dropdown Filter Tambahan
+const activeFilterState = ref<Record<string, any>>({ search: '' });
+
+// Contoh daftar filter dinamis yang ingin Anda tambahkan
+const customFilters: DynamicFilter[] = [
+  {
+    key: 'isActive',
+    label: 'Status',
+    options: [
+      { label: 'Aktif', value: true },
+      { label: 'Draft / Nonaktif', value: false },
+    ],
+  },
+  // Anda bisa menambah jenis filter lain di sini (misal: kategori utama, urutan, dll)
+];
+
+// 3. Computed Property untuk Filtering Data
+const filteredQuestions = computed(() => {
+  return questions.value.filter((item: any) => {
+    // A. Filter Search (by Name atau Description)
+    const search = activeFilterState.value.search?.toLowerCase() || '';
+    const matchName = item.question_text?.toLowerCase().includes(search);
+    const matchesSearch = !search || matchName ;
+
+    // B. Filter Status / Dynamic Filters
+    let matchesDynamic = true;
+    if (activeFilterState.value.isActive !== undefined && activeFilterState.value.isActive !== '') {
+      matchesDynamic = String(item.isActive) === String(activeFilterState.value.isActive);
+    }
+
+    return matchesSearch && matchesDynamic;
+  });
+});
+
+const handleFilterChange = (filters: Record<string, any>) => {
+  activeFilterState.value = filters;
+};
+
+const handleFilterReset = () => {
+  activeFilterState.value = { search: '' };
+};
+
 
 const fetchQuestions = async () => {
   isLoading.value = true;
@@ -83,12 +127,12 @@ const viewAll = () => {
 
 
 <template>
-  <div class="w-full max-w-7xl mx-auto p-4 md:p-6 lg:p-8">
+  <div class="w-full max-w-9xl mx-auto p-4 md:p-6 lg:p-8">
     
     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-6 mb-8">
       <div class="flex-1">
         <div class="flex flex-wrap items-center gap-2 mb-2">
-          <h1 class="text-xl md:text-2xl font-black text-slate-900 tracking-tight uppercase italic">
+          <h1 class="text-xl md:text-2xl font-black text-slate-900 tracking-tight uppercase ">
             {{ babIdFromQuery ? 'Daftar Soal Bab' : 'Semua Pertanyaan' }}
           </h1>
           <span v-if="babIdFromQuery" class="bg-blue-100 text-blue-700 text-[10px] px-2.5 py-1 rounded-lg font-black uppercase tracking-widest border border-blue-200">
@@ -122,6 +166,15 @@ const viewAll = () => {
     <div class="bg-white dark:bg-dark-bg2 rounded-[2rem] shadow-xl shadow-slate-200/50 dark:shadow-none border border-slate-100 dark:border-white/5 overflow-hidden">
       
       <div class="overflow-x-auto overflow-y-hidden">
+
+        <TableFilter 
+          search-placeholder="Cari Pertanyaan..."
+          :dynamic-filters="customFilters"
+          @change="handleFilterChange"
+          @reset="handleFilterReset"
+        />
+
+
         <BaseTable 
           :headers="[
             { key: 'order', label: 'No' },
@@ -131,8 +184,8 @@ const viewAll = () => {
             { key: 'type', label: 'Tipe' },
             { key: 'isActive', label: 'Status' }
           ]"
-          :items="questions"
-          :child="'aa'"
+          :items="filteredQuestions"
+          :child="''"
           :view="`S`"
           @detail="(item: { _id: string; }) => goToQuestionDetail(item._id)"
           :loading="isLoading"

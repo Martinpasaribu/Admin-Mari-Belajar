@@ -1,6 +1,7 @@
 <template>
   <NuxtLayout>
     
+    <AppToast />
     <NuxtPage />
 
   </NuxtLayout>

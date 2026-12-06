@@ -2,7 +2,8 @@
 import { 
   Plus, Trash2, HelpCircle, Video, Music, 
   Image as ImageIcon, Type, FileText, 
-  Section
+  Section,
+  ListChecks
 } from 'lucide-vue-next';
 import ImageUpload from '~/components/shared/ImageUpload.vue';
 import VideoPicker from '~/components/shared/VideoPicker.vue';
@@ -10,6 +11,12 @@ import DocumentPicker from '~/components/shared/DocumentPicker.vue'
 import type { IBab } from '~/types/bab';
 import AudioPicker from '~/components/shared/AudioPicker.vue';
 import RichEditor from '~/components/shared/RichEditor.vue';
+import type { ParsedOption } from './BulkOptionsModal.vue';
+import BulkOptionsModal from './BulkOptionsModal.vue';
+import { useAppToast } from '~/components/AppToast.vue';
+
+
+
 
 const props = defineProps<{
    show: boolean
@@ -19,6 +26,21 @@ const props = defineProps<{
 const emit = defineEmits(['close', 'success'])
 const isSubmitting = ref(false)
 
+const showBulkModal = ref(false);
+
+const handleApplyBulkOptions = (mappedOptions: ParsedOption[]) => {
+  form.value.options = mappedOptions.map((item) => ({
+    label: item.label,
+    text: item.text,
+    image: null
+  }));
+
+  // Reset jawaban benar jika label sebelumnya sudah tidak ada di daftar opsi baru
+  const validLabels = form.value.options.map((o: any) => o.label);
+  if (!validLabels.includes(form.value.correct_answer)) {
+    form.value.correct_answer = '';
+  }
+};
 
 // 1. Buat fungsi helper untuk nilai awal agar konsisten
 const getInitialForm = () => ({
@@ -37,6 +59,7 @@ const getInitialForm = () => ({
   discussion_text: '',
   section: {},
   discussion_video: null,
+  discussion_image: null,
   order: 0,
   isActive: true,
   question_text_base: '',
@@ -93,51 +116,78 @@ const performUpload = async (file: any, endpoint: 'upload-single' | 'upload-mult
   return res.data || res
 }
 
+
+const appToast = useAppToast()
+
 const handleSave = async () => {
   isSubmitting.value = true
+
+  appToast.show({
+    name: 'save-question',
+    type: 'loading',
+    title: 'Menyimpan soal',
+    description: 'Sedang mengunggah media dan menyimpan data soal...',
+  })
+
   try {
-    // 1. Upload Multimedia Soal
-    const [audio, video] = await Promise.all([
+    const [audio, video, image] = await Promise.all([
       performUpload(form.value.question_audio, 'upload-single'),
-      performUpload(form.value.discussion_video, 'upload-single')
+      performUpload(form.value.discussion_video, 'upload-single'),
+      performUpload(form.value.discussion_image, 'upload-single'),
     ])
 
-    const images = form.value.question_images.length 
-      ? await performUpload(form.value.question_images, 'upload-multiple') 
+    const images = form.value.question_images.length
+      ? await performUpload(form.value.question_images, 'upload-multiple')
       : []
 
-    // 2. Upload Gambar Pilihan Jawaban (Jika tipe image_options)
-    const processedOptions = await Promise.all(form.value.options.map(async (opt: any) => {
-      if (form.value.type === 'image_options' && opt.image) {
-        const uploadedImg = await performUpload(opt.image, 'upload-single')
-        return { ...opt, image: uploadedImg }
-      }
-      return opt
-    }))
+    const processedOptions = await Promise.all(
+      form.value.options.map(async (opt: any) => {
+        if (form.value.type === 'image_options' && opt.image) {
+          const uploadedImg = await performUpload(opt.image, 'upload-single')
+          return { ...opt, image: uploadedImg }
+        }
+        return opt
+      }),
+    )
 
-    // 3. Gabungkan Payload
     const payload = {
       ...form.value,
       question_audio: audio,
       question_images: images,
       discussion_video: video,
-      options: form.value.type === 'essay' ? [] : processedOptions
+      discussion_image: image,
+      options: form.value.type === 'essay' ? [] : processedOptions,
     }
 
-    const res = await $fetch('/api/questions', {
+    const res = await $fetch<{ success?: boolean; message?: string | string[] }>('/api/questions', {
       method: 'POST',
-      body: payload
+      body: payload,
     })
 
     if (res?.success) {
+      appToast.show({
+        name: 'save-question',
+        type: 'success',
+        title: 'Berhasil menyimpan',
+        description: 'Soal berhasil disimpan.',
+      })
       emit('success')
       form.value = getInitialForm()
-      // emit('close')
     } else {
-      alert(res?.message || 'Gagal update')
+      appToast.show({
+        name: 'save-question',
+        type: 'error',
+        title: 'Validasi gagal',
+        description: res?.message || 'Data belum valid.',
+      })
     }
   } catch (err: any) {
-    alert('Gagal simpan soal: ' + (err.data?.message || err.message))
+    appToast.show({
+      name: 'save-question',
+      type: 'error',
+      title: 'Gagal menyimpan soal',
+      description: err?.data?.message || err?.message || 'Terjadi kesalahan pada server.',
+    })
   } finally {
     isSubmitting.value = false
   }
@@ -268,10 +318,12 @@ const inputClass = "w-full bg-white px-4 py-2.5 border border-slate-200 rounded-
           </div>
 
           <div class="space-y-4 pt-6 border-t">
+
             <div class="flex items-center gap-2 border-b pb-2">
               <Video class="w-5 h-5 text-purple-500" />
               <h3 class="font-bold text-slate-700">Pembahasan (Discussion)</h3>
             </div>
+
             <ClientOnly>
               <RichEditor v-model="form.discussion_text" />
               <template #fallback>
@@ -280,11 +332,25 @@ const inputClass = "w-full bg-white px-4 py-2.5 border border-slate-200 rounded-
                 </div>
               </template>
             </ClientOnly>
-            <div>
-              <label :class="labelClass">Video Pembahasan (Optional)</label>
-              <VideoPicker v-model="form.discussion_video" label="Pilih Video Pembahasan" />
+
+            <div class="flex flex-col md:flex-row justify-between items-center gap-2 border-b pb-2">
+
+              <div class="w-full">
+                <label :class="labelClass">File Pembahasan (Optional)</label>
+                <VideoPicker v-model="form.discussion_video" label="Pilih Video Pembahasan" />
+              </div>
+  
+              <ImageUpload 
+                v-model="form.discussion_image" 
+                label="Gambar Pembahasan" 
+                aspect-ratio="video"
+                description="Will be used as card background"
+              />
+
             </div>
+            
           </div>
+
         </div>
 
         <div class="lg:col-span-5 space-y-4 lg:sticky lg:top-0">
@@ -295,9 +361,27 @@ const inputClass = "w-full bg-white px-4 py-2.5 border border-slate-200 rounded-
                 <FileText class="w-5 h-5 text-emerald-500" />
                 <h3 class="font-bold text-slate-700">Pilihan Jawaban</h3>
               </div>
-              <button @click="addOption" class="text-xs bg-emerald-50 text-emerald-600 px-3 py-1.5 rounded-lg font-bold flex items-center gap-1 hover:bg-emerald-100">
-                <Plus class="w-3 h-3" /> Tambah Opsi
-              </button>
+
+                <div class="flex items-center justify-between border-b pb-2">
+
+                  <div class="flex items-center gap-2">
+                    <button
+                      type="button"
+                      @click="showBulkModal = true"
+                      class="text-xs bg-blue-50 text-blue-600 px-3 py-1.5 rounded-lg font-bold flex items-center gap-1 hover:bg-blue-100 transition-colors"
+                    >
+                      <ListChecks class="w-3.5 h-3.5" /> Paste / Petakan Opsi
+                    </button>
+                    <button
+                      type="button"
+                      @click="addOption"
+                      class="text-xs bg-emerald-50 text-emerald-600 px-3 py-1.5 rounded-lg font-bold flex items-center gap-1 hover:bg-emerald-100 transition-colors"
+                    >
+                      <Plus class="w-3 h-3" /> Tambah Opsi
+                    </button>
+                  </div>
+                </div>
+  
             </div>
 
             <div class="space-y-3 max-h-[450px] overflow-y-auto pr-2 custom-scrollbar">
@@ -336,5 +420,19 @@ const inputClass = "w-full bg-white px-4 py-2.5 border border-slate-200 rounded-
         </div>
       </div>
     </div>
+
+
+
+  <!-- ... daftar form.options tetap sama ... -->
+
+  <BulkOptionsModal
+    :show="showBulkModal"
+    @close="showBulkModal = false"
+    @apply="handleApplyBulkOptions"
+  />
+
   </GenericModal>
+
+
+
 </template>

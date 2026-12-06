@@ -18,9 +18,18 @@
       </div>
     </div>
 
-    <div v-if="pending" class="flex justify-center p-20 text-slate-400">Memuat data soal...</div>
+    <div v-if="isLoading" class="flex justify-center p-20">
+      <PageLoading
+        v-if="isLoading" 
+        variant="inline" 
+        text="Memuat Soal" 
+        subtext="Menyiapkan editor dan lampiran media"
+        min-height="min-h-[400px]"
+      />
+    </div>
 
-    <div v-else class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+    <div v-else class="grid grid-cols-1 gap-8">
+
       <div class="lg:col-span-2 space-y-6">
 
         <div class="text-slate-400 capitalize p-2">{{ form.code }}</div>
@@ -129,6 +138,18 @@
               <VideoPicker v-model="form.discussion_video" label="Pilih Video Pembahasan" />
           </div>
 
+          <div class="p-4 border border-dashed border-slate-300 rounded-2xl">
+            <label :class="labelClass" class="flex items-center gap-2">
+              <Music class="w-4 h-4" /> Audio Soal (Optional)
+            </label>
+            <AudioPicker v-model="form.question_audio" label="Upload Audio MP3" />
+
+          <div v-if="form.question_audio?.url" class="mt-2">
+            <audio controls :src="form.question_audio.url" class="w-full"></audio>
+          </div>
+
+          </div>
+
           <hr />
 
           <div class="flex items-center justify-between">
@@ -151,14 +172,21 @@
 import type { IQuestion } from '~/types/questions';
 import RichEditor from '~/components/shared/RichEditor.vue';
 import VideoPicker from '~/components/shared/VideoPicker.vue';
+import AudioPicker from '~/components/shared/AudioPicker.vue';
+import { Music } from 'lucide-vue-next';
+import PageLoading from '~/components/loading/PageLoading.vue';
 
+const Base_url = useBaseUrl()
 
-definePageMeta({ layout: 'admin' });
+// definePageMeta({ layout: 'admin' });
 
 const route = useRoute();
 const questionId = route.params.id;
 const isUpdating = ref(false);
 const bab = ref<any>()
+const isLoading = ref(true);
+const data = ref<any | null>(null);
+
 // State Form (Default structure)
 const form = ref<any>({
   type: 'multiple_choice',
@@ -176,6 +204,7 @@ const form = ref<any>({
   discussion_text: '',
   discussion_text_base: '',
   discussion_video: null,
+  question_audio: '',
   isActive: true,
   section: null
 });
@@ -189,7 +218,23 @@ syncPlainText(form, [
 ]);
 
 // 1. Fetch Data Awal Penting aturan respone
-const { data, pending } = await useFetch<any>(`${Base_url}/questions/${questionId}`);
+
+const fetchQuestion = async () => {
+  isLoading.value = true;
+  try {
+    const res = await $fetch<any>(`${Base_url}/questions/${questionId}`);
+    // Sesuaikan jika API membungkus data di dalam res.data
+    data.value = res?.data ?? res;
+  } catch (err) {
+    console.error('Gagal mengambil data soal:', err);
+  } finally {
+    isLoading.value = false;
+  }
+};
+
+onMounted(() => {
+  fetchQuestion();
+});
 
 // 2. Masukkan data ke form saat data berhasil diload
 watchEffect(() => {
@@ -202,7 +247,8 @@ watchEffect(() => {
     form.value = { 
       ...data.value,
       discussion_video: data.value.discussion_video || { url: '' },
-      question_images: data.value.question_images || []
+      question_images: data.value.question_images || [],
+      question_audio: data.value.question_audio || []
     };
 
     console.log("data ", JSON.stringify(data.value));

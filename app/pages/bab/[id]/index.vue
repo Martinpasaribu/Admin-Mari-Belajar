@@ -13,7 +13,13 @@
     </div>
 
     <div v-if="pending" class="flex justify-center p-20">
-      <span class="animate-spin text-blue-600 text-4xl">Loading...</span>
+      <PageLoading
+        v-if="pending" 
+        variant="inline" 
+        text="Memuat Bab" 
+        subtext="Menyiapkan editor dan lampiran media"
+        min-height="min-h-[400px]"
+      />
     </div>
 
     <div v-else-if="question" class="grid grid-cols-1 lg:grid-cols-3 gap-8">     
@@ -91,12 +97,15 @@
 </template>
 
 <script setup lang="ts">
+import PageLoading from '~/components/loading/PageLoading.vue';
 import type { IBab } from '~/types/bab';
 import type { IQuestion } from '~/types/questions';
 
 definePageMeta({
   layout: 'admin'
 });
+
+const Base_url = useBaseUrl()
 
 const route = useRoute();
 const subcategoryId = route.params.id;

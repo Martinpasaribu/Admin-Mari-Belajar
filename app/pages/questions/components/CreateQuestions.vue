@@ -16,8 +16,6 @@ import BulkOptionsModal from './BulkOptionsModal.vue';
 import { useAppToast } from '~/components/AppToast.vue';
 
 
-
-
 const props = defineProps<{
    show: boolean
    bab: IBab | null,
@@ -193,6 +191,100 @@ const handleSave = async () => {
   }
 }
 
+// Copy pertanyaan 
+
+const copied = ref(false)
+
+const stripHtml = (html: string = '') => {
+  if (!html) return ''
+  if (typeof window === 'undefined') {
+    return html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim()
+  }
+  const div = document.createElement('div')
+  div.innerHTML = html
+  return (div.textContent || div.innerText || '')
+    .replace(/\u00a0/g, ' ')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+}
+
+const buildCopyText = () => {
+  // Prioritaskan question_text_base jika sudah tersinkron, atau bersihkan question_text
+  const questionText = (form.value.question_text_base || stripHtml(form.value.question_text)).trim()
+  const lines: string[] = []
+
+  if (questionText) {
+    lines.push(questionText)
+  }
+
+  if (form.value.type !== 'essay' && Array.isArray(form.value.options) && form.value.options.length > 0) {
+    const formattedOptions = form.value.options
+      .map((opt: { label: string; text?: string; image?: any }) => {
+        const optText = (opt.text || '').trim()
+        if (form.value.type === 'image_options') {
+          return `${opt.label}. ${optText || (opt.image ? '[Gambar]' : '')}`.trim()
+        }
+        return optText ? `${opt.label}. ${optText}` : ''
+      })
+      .filter(Boolean)
+
+    if (formattedOptions.length > 0) {
+      if (lines.length > 0) lines.push('')
+      lines.push(...formattedOptions)
+    }
+  }
+
+  return lines.join('\n').trim()
+}
+
+const handleCopyQuestionAndOptions = async () => {
+  const textToCopy = buildCopyText()
+
+  if (!textToCopy) {
+    appToast.show({
+      name: 'copy-question',
+      type: 'error',
+      title: 'Tidak ada yang disalin',
+      description: 'Pertanyaan atau opsi masih kosong.',
+    })
+    return
+  }
+
+  try {
+    if (navigator?.clipboard?.writeText) {
+      await navigator.clipboard.writeText(textToCopy)
+    } else {
+      const textarea = document.createElement('textarea')
+      textarea.value = textToCopy
+      textarea.style.position = 'fixed'
+      textarea.style.opacity = '0'
+      document.body.appendChild(textarea)
+      textarea.select()
+      document.execCommand('copy')
+      document.body.removeChild(textarea)
+    }
+
+    copied.value = true
+    appToast.show({
+      name: 'copy-question',
+      type: 'success',
+      title: 'Berhasil disalin',
+      description: 'Pertanyaan dan opsi sudah disalin ke clipboard.',
+    })
+
+    setTimeout(() => {
+      copied.value = false
+    }, 2000)
+  } catch {
+    appToast.show({
+      name: 'copy-question',
+      type: 'error',
+      title: 'Gagal menyalin',
+      description: 'Browser tidak mengizinkan akses clipboard.',
+    })
+  }
+}
+
 // const handleKeyDown = (e: KeyboardEvent) => {
 //   if (!props.show) return;
 
@@ -283,12 +375,25 @@ const inputClass = "w-full bg-white px-4 py-2.5 border border-slate-200 rounded-
             </div>
           </div>
 
-          <div class="space-y-4">
-            <div class="flex items-center gap-2 border-b pb-2">
+          <div class="flex items-center justify-between border-b pb-2">
+            <div class="flex items-center gap-2">
               <HelpCircle class="w-5 h-5 text-blue-500" />
               <h3 class="font-bold text-slate-700">Pertanyaan</h3>
             </div>
-            
+
+            <button
+              type="button"
+              @click="handleCopyQuestionAndOptions"
+              class="text-xs bg-slate-100 text-slate-700 px-3 py-1.5 rounded-lg font-bold flex items-center gap-1.5 hover:bg-slate-200 transition-colors"
+            >
+              <Check v-if="copied" class="w-3.5 h-3.5 text-emerald-600" />
+              <Copy v-else class="w-3.5 h-3.5 text-slate-600" />
+              <span>{{ copied ? 'Tersalin' : 'Salin Soal & Opsi' }}</span>
+            </button>
+          </div>
+
+          <div class="space-y-4">
+
             <ClientOnly>
               <RichEditor v-model="form.question_text" />
               <template #fallback>
@@ -362,7 +467,7 @@ const inputClass = "w-full bg-white px-4 py-2.5 border border-slate-200 rounded-
                 <h3 class="font-bold text-slate-700">Pilihan Jawaban</h3>
               </div>
 
-                <div class="flex items-center justify-between border-b pb-2">
+                <div class="flex items-center justify-between">
 
                   <div class="flex items-center gap-2">
                     <button
@@ -370,7 +475,7 @@ const inputClass = "w-full bg-white px-4 py-2.5 border border-slate-200 rounded-
                       @click="showBulkModal = true"
                       class="text-xs bg-blue-50 text-blue-600 px-3 py-1.5 rounded-lg font-bold flex items-center gap-1 hover:bg-blue-100 transition-colors"
                     >
-                      <ListChecks class="w-3.5 h-3.5" /> Paste / Petakan Opsi
+                      <ListChecks class="w-3.5 h-3.5" />Petakan
                     </button>
                     <button
                       type="button"
@@ -423,7 +528,6 @@ const inputClass = "w-full bg-white px-4 py-2.5 border border-slate-200 rounded-
 
 
 
-  <!-- ... daftar form.options tetap sama ... -->
 
   <BulkOptionsModal
     :show="showBulkModal"

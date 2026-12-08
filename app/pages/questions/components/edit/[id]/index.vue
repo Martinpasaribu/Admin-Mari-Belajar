@@ -138,10 +138,11 @@
               <VideoPicker v-model="form.discussion_video" label="Pilih Video Pembahasan" />
           </div>
 
-          <div class="p-4 border border-dashed border-slate-300 rounded-2xl">
+          <div v-if="form.question_audio?.url" class="p-4 border border-dashed border-slate-300 rounded-2xl">
             <label :class="labelClass" class="flex items-center gap-2">
               <Music class="w-4 h-4" /> Audio Soal (Optional)
             </label>
+
             <AudioPicker v-model="form.question_audio" label="Upload Audio MP3" />
 
           <div v-if="form.question_audio?.url" class="mt-2">

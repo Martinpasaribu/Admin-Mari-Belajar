@@ -53,7 +53,7 @@ onMounted(() => {
       leave-to-class="opacity-0 scale-95"
     >
       <div v-if="show" class="fixed inset-0 z-50 flex items-center justify-center p-4">
-        <div class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm" @click="emit('close')"></div>
+        <!-- <div class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm" @click="emit('close')"></div> -->
 
         <div 
           :class="['relative w-full bg-white rounded-3xl shadow-2xl overflow-hidden flex flex-col transition-all', modalSizeClass]"

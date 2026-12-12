@@ -3,7 +3,9 @@ import {
   Plus, Trash2, HelpCircle, Video, Music, 
   Image as ImageIcon, Type, FileText, 
   Section,
-  ListChecks
+  ListChecks,
+  Settings,
+  ChevronDown
 } from 'lucide-vue-next';
 import ImageUpload from '~/components/shared/ImageUpload.vue';
 import VideoPicker from '~/components/shared/VideoPicker.vue';
@@ -14,7 +16,40 @@ import RichEditor from '~/components/shared/RichEditor.vue';
 import type { ParsedOption } from './BulkOptionsModal.vue';
 import BulkOptionsModal from './BulkOptionsModal.vue';
 import { useAppToast } from '~/components/AppToast.vue';
+import type { ParsedBulkQuestion } from './BulkOptionsModal.vue';
 
+
+const plainTextToHtml = (text: string) => {
+  return text
+    .split(/\n{2,}/)
+    .map((block) => `<p>${block.replace(/\n/g, '<br>')}</p>`)
+    .join('');
+};
+
+const handleApplyBulkQuestion = (payload: ParsedBulkQuestion) => {
+  if (payload.question) {
+    form.value.question_text = plainTextToHtml(payload.question);
+    form.value.question_text_base = payload.question;
+  }
+
+  if (payload.options.length > 0) {
+    form.value.options = payload.options.map((item) => ({
+      label: item.label,
+      text: item.text,
+      image: null,
+    }));
+
+    const validLabels = form.value.options.map((o: any) => o.label);
+    if (!validLabels.includes(form.value.correct_answer)) {
+      form.value.correct_answer = '';
+    }
+  }
+
+  if (payload.discussion) {
+    form.value.discussion_text = plainTextToHtml(payload.discussion);
+    form.value.discussion_text_base = payload.discussion;
+  }
+};
 
 const props = defineProps<{
    show: boolean
@@ -26,19 +61,6 @@ const isSubmitting = ref(false)
 
 const showBulkModal = ref(false);
 
-const handleApplyBulkOptions = (mappedOptions: ParsedOption[]) => {
-  form.value.options = mappedOptions.map((item) => ({
-    label: item.label,
-    text: item.text,
-    image: null
-  }));
-
-  // Reset jawaban benar jika label sebelumnya sudah tidak ada di daftar opsi baru
-  const validLabels = form.value.options.map((o: any) => o.label);
-  if (!validLabels.includes(form.value.correct_answer)) {
-    form.value.correct_answer = '';
-  }
-};
 
 // 1. Buat fungsi helper untuk nilai awal agar konsisten
 const getInitialForm = () => ({
@@ -308,6 +330,9 @@ const handleCopyQuestionAndOptions = async () => {
 //   window.removeEventListener('keydown', handleKeyDown);
 // });
 
+const showSettings = ref(false);
+
+
 const labelClass = "block text-[11px] font-bold text-slate-500 mb-1.5 uppercase tracking-widest"
 const inputClass = "w-full bg-white px-4 py-2.5 border border-slate-200 rounded-xl text-sm focus:ring-4 focus:ring-blue-500/10 outline-none transition-all"
 </script>
@@ -324,55 +349,92 @@ const inputClass = "w-full bg-white px-4 py-2.5 border border-slate-200 rounded-
   >
     <div class="max-h-[75vh] overflow-y-auto px-1 custom-scrollbar">
       
-      
-      <div class="mb-2">
-        <label :class="labelClass">Select Section Bab</label>
-        <select 
-          v-model="form.section" 
-          :class="inputClass"
-          :disabled="isSubmitting"
+      <div class="flex justify-between py-2">
+
+        <div class="mb-2">
+          <label :class="labelClass">Select Section Bab</label>
+          <select 
+            v-model="form.section" 
+            :class="inputClass"
+            :disabled="isSubmitting"
+          >
+            <option :value="null" disabled>{{ isSubmitting ? 'Loading...' : 'Choose section bab' }}</option>
+            <option v-for="sec in bab?.section" :key="sec._id" :value="sec">
+              {{ sec.name }}
+            </option>
+          </select>
+        </div>
+        
+        <button
+          type="button"
+          @click="showSettings = !showSettings"
+          :class="[
+            'text-xs px-3.5 my-1 rounded-xl font-bold flex items-center gap-1.5 border transition-all',
+            showSettings
+              ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
+              : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+          ]"
         >
-          <option :value="null" disabled>{{ isSubmitting ? 'Loading...' : 'Choose section bab' }}</option>
-          <option v-for="sec in bab?.section" :key="sec._id" :value="sec">
-            {{ sec.name }}
-          </option>
-        </select>
+          <Settings class="w-3.5 h-3.5" />
+          <span>Settings</span>
+          <ChevronDown
+            :class="['w-3.5 h-3.5 transition-transform', showSettings ? 'rotate-180' : '']"
+          />
+        </button>
+
       </div>
+      
 
 
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         
-        <!-- <div>
-          <label :class="labelClass">Tipe Soal</label>
-          <select v-model="bab?.section" :class="inputClass">
-            <option value="multiple_choice">Pilihan Ganda</option>
-            <option value="image_options">Pilihan Gambar</option>
-            <option value="essay">Essay / Isian</option>
-          </select>
-        </div> -->
-
 
         <div class="lg:col-span-7 space-y-8">
           
-          <div class="grid grid-cols-1 md:grid-cols-3 gap-6 bg-slate-50 p-5 rounded-2xl border border-slate-100">
-            <div>
-              <label :class="labelClass">Tipe Soal</label>
-              <select v-model="form.type" :class="inputClass">
-                <option value="multiple_choice">Pilihan Ganda</option>
-                <option value="image_options">Pilihan Gambar</option>
-                <option value="essay">Essay / Isian</option>
-              </select>
+          
+          <div v-if="showSettings">
+
+            <!-- Setting  Question-->
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 bg-slate-50 p-5 rounded-2xl border border-slate-100">
+              <div>
+                <label :class="labelClass">Tipe Soal</label>
+                <select v-model="form.type" :class="inputClass">
+                  <option value="multiple_choice">Pilihan Ganda</option>
+                  <option value="image_options">Pilihan Gambar</option>
+                  <option value="essay">Essay / Isian</option>
+                </select>
+              </div>
+              <div>
+                <label :class="labelClass">Urutan (No. Soal)</label>
+                <input v-model.number="form.order" type="number" :class="inputClass" />
+              </div>
+              <div class="flex items-end pb-2">
+                 <label class="flex items-center gap-3 cursor-pointer">
+                    <input v-model="form.isActive" type="checkbox" class="w-5 h-5 accent-blue-600" />
+                    <span class="text-sm font-bold text-slate-600">Aktifkan Soal</span>
+                 </label>
+              </div>
             </div>
-            <div>
-              <label :class="labelClass">Urutan (No. Soal)</label>
-              <input v-model.number="form.order" type="number" :class="inputClass" />
+  
+            <!-- File Pendukung -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div class="p-4 border border-dashed border-slate-300 rounded-2xl">
+                <label :class="labelClass" class="flex items-center gap-2">
+                  <Music class="w-4 h-4" /> Audio Soal (Optional)
+                </label>
+                <AudioPicker v-model="form.question_audio" label="Upload Audio MP3" />
+              </div>
+              <div class="p-4 border border-dashed border-slate-300 rounded-2xl">
+                <label :class="labelClass" class="flex items-center gap-2">
+                  <ImageIcon class="w-4 h-4" /> Gambar Pendukung
+                </label>
+                <div class="mt-8">
+                    <h3 class="text-[11px] font-bold text-slate-400 uppercase tracking-[0.1em] mb-4">Galeri Gambar</h3>
+                    <ImageUpload v-model="form.question_images" multiple label="Tambah Gambar" />
+                </div>
+              </div>
             </div>
-            <div class="flex items-end pb-2">
-               <label class="flex items-center gap-3 cursor-pointer">
-                  <input v-model="form.isActive" type="checkbox" class="w-5 h-5 accent-blue-600" />
-                  <span class="text-sm font-bold text-slate-600">Aktifkan Soal</span>
-               </label>
-            </div>
+
           </div>
 
           <div class="flex items-center justify-between border-b pb-2">
@@ -403,23 +465,8 @@ const inputClass = "w-full bg-white px-4 py-2.5 border border-slate-200 rounded-
               </template>
             </ClientOnly>
 
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div class="p-4 border border-dashed border-slate-300 rounded-2xl">
-                <label :class="labelClass" class="flex items-center gap-2">
-                  <Music class="w-4 h-4" /> Audio Soal (Optional)
-                </label>
-                <AudioPicker v-model="form.question_audio" label="Upload Audio MP3" />
-              </div>
-              <div class="p-4 border border-dashed border-slate-300 rounded-2xl">
-                <label :class="labelClass" class="flex items-center gap-2">
-                  <ImageIcon class="w-4 h-4" /> Gambar Pendukung
-                </label>
-                <div class="mt-8">
-                    <h3 class="text-[11px] font-bold text-slate-400 uppercase tracking-[0.1em] mb-4">Galeri Gambar</h3>
-                    <ImageUpload v-model="form.question_images" multiple label="Tambah Gambar" />
-                </div>
-              </div>
-            </div>
+
+            
           </div>
 
           <div class="space-y-4 pt-6 border-t">
@@ -524,6 +571,8 @@ const inputClass = "w-full bg-white px-4 py-2.5 border border-slate-200 rounded-
 
         </div>
       </div>
+
+
     </div>
 
 
@@ -532,7 +581,7 @@ const inputClass = "w-full bg-white px-4 py-2.5 border border-slate-200 rounded-
   <BulkOptionsModal
     :show="showBulkModal"
     @close="showBulkModal = false"
-    @apply="handleApplyBulkOptions"
+    @apply="handleApplyBulkQuestion"
   />
 
   </GenericModal>
